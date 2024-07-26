@@ -1,0 +1,7 @@
+/.git
+/.env
+/.env.*
+/docs
+/vendor
+/.phpunit.cache
+/storage/logs
