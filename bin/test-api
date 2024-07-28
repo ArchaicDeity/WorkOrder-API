@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${WORKORDER_CONTAINER_ENGINE:-docker}" in
+    docker) engine=docker ;;
+    podman) engine=podman ;;
+    *) printf '%s\n' 'Choose docker or podman in WORKORDER_CONTAINER_ENGINE.' >&2; exit 2 ;;
+esac
+
+exec "$engine" compose run --rm --no-deps app composer test -- "$@"

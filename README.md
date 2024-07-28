@@ -6,7 +6,7 @@ Composer advisory checks currently block Laravel 11. The application image build
 
 ## Local setup
 
-Use Docker with Compose v2, or rootless Podman with a Compose provider and an active Podman API socket. For Podman, substitute `podman compose` in the commands below.
+Use Docker with Compose v2, or rootless Podman with a Compose provider and an active Podman API socket. For Podman, substitute `podman compose` in the commands below and set `WORKORDER_CONTAINER_ENGINE=podman` for the test runner.
 
 1. Copy `.env.example` to `.env`. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` to two independently generated values. Run `openssl rand -hex 24` once for each value.
 2. Build the PHP 8.3 image and generate the Laravel application key.
@@ -32,7 +32,7 @@ The API binds to loopback. MySQL stays on the Compose network and Laravel uses a
 
 ## Architecture
 
-`public/index.php` is the HTTP entry point and `artisan` is the CLI entry point. Both use `bootstrap/app.php`. Routes in `routes/api.php` share the `/api/v1` prefix. MySQL configuration lives in `config/database.php`. Laravel owns the migration ledger and runs ordered migrations from `database/migrations`.
+`public/index.php` is the HTTP entry point and `artisan` is the CLI entry point. Both use `bootstrap/app.php`. Routes in `routes/api.php` share the `/api/v1` prefix. API errors return JSON even when a client omits the Accept header. MySQL configuration lives in `config/database.php`. Laravel owns the migration ledger and runs ordered migrations from `database/migrations`.
 
 The application image installs dependencies from `composer.lock`. MySQL 8.4 uses a named volume, so `docker compose down` stops the local stack and retains its database. Local startup never runs migrations automatically. Run `php artisan migrate:status` inside the app container to inspect migration state before retrying a failed migration.
 
@@ -40,7 +40,8 @@ The application image installs dependencies from `composer.lock`. MySQL 8.4 uses
 
 ```sh
 docker compose config --quiet
-docker compose run --rm --no-deps app vendor/bin/phpunit tests/Feature/HealthTest.php
+bash bin/test-api
+bash bin/test-api --filter ApiErrorTest
 ```
 
-The HTTP smoke test checks the health response in a one-off container.
+The runner starts a one-off app container with database startup disabled. PHPUnit points to an isolated test database configuration. The suite checks the health response, JSON errors on unknown API routes, and generic responses for server errors with debugging off.
