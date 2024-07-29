@@ -7,4 +7,24 @@ case "${WORKORDER_CONTAINER_ENGINE:-docker}" in
     *) printf '%s\n' 'Choose docker or podman in WORKORDER_CONTAINER_ENGINE.' >&2; exit 2 ;;
 esac
 
-exec "$engine" compose run --rm --no-deps app composer test -- "$@"
+project="workorder-api-test-$(openssl rand -hex 8)"
+export APP_KEY="base64:$(openssl rand -base64 32)"
+export WORKORDER_DB_NAME=workorder_test
+export DB_PASSWORD="$(openssl rand -hex 24)"
+export MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
+
+compose=("$engine" compose --project-directory "$(dirname "$0")/.." --project-name "$project")
+cleanup() {
+    local outcome=$?
+    trap - EXIT
+    if ! "${compose[@]}" down --volumes --timeout 10 && (( outcome == 0 )); then
+        outcome=1
+    fi
+    exit "$outcome"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+"${compose[@]}" up --detach --wait --wait-timeout 120 db
+"${compose[@]}" run --rm --no-deps app composer test -- "$@"

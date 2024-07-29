@@ -1,5 +1,6 @@
 services:
   app:
+    image: ${WORKORDER_APP_IMAGE:-workorder-api:local}
     build: .
     environment:
       APP_ENV: local
@@ -7,9 +8,11 @@ services:
       APP_DEBUG: "false"
       DB_CONNECTION: mysql
       DB_HOST: db
-      DB_DATABASE: workorder
+      DB_DATABASE: ${WORKORDER_DB_NAME:-workorder}
       DB_USERNAME: workorder
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      CACHE_STORE: database
+      SESSION_DRIVER: array
       LOG_CHANNEL: stderr
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
@@ -20,7 +23,7 @@ services:
   db:
     image: docker.io/library/mysql:8.4
     environment:
-      MYSQL_DATABASE: workorder
+      MYSQL_DATABASE: ${WORKORDER_DB_NAME:-workorder}
       MYSQL_USER: workorder
       MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
