@@ -45,4 +45,17 @@ final class AuthTest extends MysqlTestCase
         $this->postJson('/api/v1/auth/login', ['email' => $email, 'password' => 'incorrect'])->assertTooManyRequests();
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
+
+    public function test_expired_tokens_and_disabled_staff_are_denied(): void
+    {
+        $password = str_repeat('test', 5);
+        $staff = $this->staff(Role::Technician, 'inactive@example.test', $password);
+        $expired = $staff->createToken('expired', ['*'], now()->subMinute())->plainTextToken;
+        $existing = $staff->createToken('existing')->plainTextToken;
+        $this->requestWithToken($expired, 'GET', '/auth/me')->assertUnauthorized();
+        $staff->forceFill(['active' => false])->save();
+        $this->requestWithToken($existing, 'GET', '/auth/me')->assertUnauthorized();
+        $this->postJson('/api/v1/auth/login', ['email' => $staff->email, 'password' => $password])->assertUnauthorized();
+        $this->assertDatabaseCount('personal_access_tokens', 2);
+    }
 }
