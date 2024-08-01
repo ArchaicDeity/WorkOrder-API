@@ -25,4 +25,18 @@ final class DirectoryTest extends MysqlTestCase
         $this->requestAs($staff, 'GET', '/customers?archived=yes')->assertOk()->assertJsonPath('data.0.id', $id);
         $this->requestAs($staff, 'PATCH', "/customers/$id", ['name' => 'Archived'])->assertConflict();
     }
+
+    public function test_technician_profiles_require_eligible_staff_and_do_not_expose_credentials(): void
+    {
+        $dispatcher = $this->staff(Role::Dispatcher, 'dispatcher@example.test');
+        $staff = $this->staff(Role::Technician, 'tech@example.test');
+        $this->requestAs($dispatcher, 'POST', '/technicians', ['user_id' => $dispatcher->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('user_id');
+        $id = $this->requestAs($dispatcher, 'POST', '/technicians', ['user_id' => $staff->id, 'specialty' => 'Networks'])
+            ->assertCreated()->assertJsonMissingPath('data.user.email')->assertJsonMissingPath('data.user.password')->json('data.id');
+        $this->requestAs($dispatcher, 'PATCH', "/technicians/$id", ['specialty' => 'Hardware'])
+            ->assertOk()->assertJsonPath('data.specialty', 'Hardware');
+        $this->requestAs($dispatcher, 'DELETE', "/technicians/$id")->assertNoContent();
+        $this->requestAs($dispatcher, 'GET', '/technicians?active=no')->assertOk()->assertJsonPath('data.0.id', $id);
+    }
 }
