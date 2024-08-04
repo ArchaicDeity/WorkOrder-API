@@ -17,6 +17,7 @@ Route::middleware(['auth:sanctum', RequireActiveStaff::class])->group(function (
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
+    Route::get('/work-orders', [WorkOrderController::class, 'index']);
     Route::get('/work-orders/{order}', [WorkOrderController::class, 'show']);
 
     Route::middleware(RequireActiveStaff::class.':dispatcher')->group(function (): void {

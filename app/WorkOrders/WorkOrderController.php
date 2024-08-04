@@ -5,12 +5,30 @@ namespace App\WorkOrders;
 use App\Http\ApiInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final class WorkOrderController
 {
     private const VERSION = ['required', 'integer', 'min:1'];
 
     public function __construct(private readonly Workflow $workflow) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $filters = ApiInput::query($request, [
+            'status' => ['sometimes', Rule::enum(Status::class)],
+            'customer_id' => ['sometimes', 'integer', 'min:1'],
+            'technician_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $query = WorkOrder::query()->visibleTo($request->user());
+        foreach (['status', 'customer_id', 'technician_id'] as $column) {
+            if (isset($filters[$column])) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+
+        return response()->json($query->orderByDesc('id')->paginate($filters['per_page'] ?? 25)->appends($filters));
+    }
 
     public function show(Request $request, int $order): JsonResponse
     {

@@ -17,6 +17,10 @@ return new class extends Migration
             $table->string('status', 20)->default('open');
             $table->unsignedInteger('version')->default(1);
             $table->timestamps();
+            $table->index(['customer_id', 'id']);
+            $table->index(['technician_id', 'id']);
+            $table->index(['technician_id', 'status', 'id']);
+            $table->index(['status', 'id']);
         });
     }
 
