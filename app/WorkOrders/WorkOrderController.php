@@ -59,4 +59,17 @@ final class WorkOrderController
 
         return response()->json(['data' => $this->workflow->edit($request->user(), $order, $version, $values)]);
     }
+
+    public function assign(Request $request, int $order): JsonResponse
+    {
+        $values = ApiInput::body($request, [
+            'version' => self::VERSION,
+            'technician_id' => ['present', 'nullable', 'integer', 'min:1', 'exists:technicians,id'],
+        ]);
+        $assignee = $values['technician_id'];
+
+        return response()->json(['data' => $this->workflow->assign(
+            $request->user(), $order, (int) $values['version'], $assignee === null ? null : (int) $assignee,
+        )]);
+    }
 }

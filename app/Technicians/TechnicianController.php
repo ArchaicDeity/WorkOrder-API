@@ -4,6 +4,8 @@ namespace App\Technicians;
 
 use App\Auth\Role;
 use App\Http\ApiInput;
+use App\WorkOrders\Status;
+use App\WorkOrders\WorkOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -62,6 +64,10 @@ final class TechnicianController
     {
         DB::transaction(function () use ($technician): void {
             $locked = Technician::query()->lockForUpdate()->findOrFail($technician);
+            $hasOpenOrders = WorkOrder::query()->where('technician_id', $locked->id)
+                ->whereIn('status', [Status::Open->value, Status::InProgress->value])->exists();
+            abort_if($hasOpenOrders, 409, 'The technician has work orders that are still open.');
+
             if ($locked->deactivated_at === null) {
                 $locked->deactivated_at = now();
                 $locked->save();

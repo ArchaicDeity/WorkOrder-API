@@ -25,5 +25,6 @@ Route::middleware(['auth:sanctum', RequireActiveStaff::class])->group(function (
         Route::apiResource('technicians', TechnicianController::class);
         Route::post('/work-orders', [WorkOrderController::class, 'store']);
         Route::patch('/work-orders/{order}', [WorkOrderController::class, 'update']);
+        Route::put('/work-orders/{order}/assignment', [WorkOrderController::class, 'assign']);
     });
 });
