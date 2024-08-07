@@ -72,4 +72,16 @@ final class WorkOrderController
             $request->user(), $order, (int) $values['version'], $assignee === null ? null : (int) $assignee,
         )]);
     }
+
+    public function transition(Request $request, int $order): JsonResponse
+    {
+        $values = ApiInput::body($request, [
+            'version' => self::VERSION,
+            'status' => ['required', Rule::in(['in_progress', 'resolved', 'cancelled'])],
+        ]);
+
+        return response()->json(['data' => $this->workflow->transition(
+            $request->user(), $order, (int) $values['version'], Status::from($values['status']),
+        )]);
+    }
 }

@@ -47,6 +47,25 @@ final class Workflow
         });
     }
 
+    public function transition(User $staff, int $id, int $version, Status $next): WorkOrder
+    {
+        abort_unless(
+            $staff->isDispatcher() ? $next === Status::Cancelled : $next !== Status::Cancelled,
+            403,
+            'This role cannot perform the requested transition.',
+        );
+
+        return $this->change($staff, $id, $version, 'status', static function (WorkOrder $order) use ($next): void {
+            $allowed = match ($order->status) {
+                Status::Open => [Status::InProgress, Status::Cancelled],
+                Status::InProgress => [Status::Resolved, Status::Cancelled],
+                default => [],
+            };
+            abort_unless(in_array($next, $allowed, true), 409, 'This status transition is not allowed.');
+            $order->status = $next;
+        });
+    }
+
     private function change(User $staff, int $id, int $version, string $type, callable $mutate): WorkOrder
     {
         return DB::transaction(function () use ($staff, $id, $version, $type, $mutate): WorkOrder {

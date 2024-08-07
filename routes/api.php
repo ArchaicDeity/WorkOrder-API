@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', static fn () => response()->json(['status' => 'ok']));
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:staff-login');
+
 Route::pattern('customer', '[1-9][0-9]{0,17}');
 Route::pattern('technician', '[1-9][0-9]{0,17}');
 Route::pattern('order', '[1-9][0-9]{0,17}');
@@ -19,6 +20,7 @@ Route::middleware(['auth:sanctum', RequireActiveStaff::class])->group(function (
 
     Route::get('/work-orders', [WorkOrderController::class, 'index']);
     Route::get('/work-orders/{order}', [WorkOrderController::class, 'show']);
+    Route::patch('/work-orders/{order}/status', [WorkOrderController::class, 'transition']);
 
     Route::middleware(RequireActiveStaff::class.':dispatcher')->group(function (): void {
         Route::apiResource('customers', CustomerController::class);
