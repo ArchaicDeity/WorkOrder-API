@@ -45,3 +45,18 @@ bash bin/test-api --filter ApiErrorTest
 ```
 
 The runner starts a one-off app container with database startup disabled. PHPUnit points to an isolated test database configuration. The suite checks the health response, JSON errors on unknown API routes, and generic responses for server errors with debugging off.
+
+## Sample workflow
+
+For a fresh local demo, run the opt-in seed **instead of provisioning the sample accounts above**. Generate two different random values for `WORKORDER_DEMO_DISPATCH_PASSWORD` and `WORKORDER_DEMO_TECH_PASSWORD`, export them in your shell and run:
+
+```sh
+docker compose run --rm --no-deps -e WORKORDER_DEMO_DISPATCH_PASSWORD -e WORKORDER_DEMO_TECH_PASSWORD app php artisan db:seed --class=DemoSeeder
+```
+
+The seed creates two fictional staff accounts, a technician profile, a customer, and an assigned open order. Re-running it preserves existing passwords and order state. It is available in the local environment.
+
+1. Send `POST /api/v1/auth/login` as `dispatch@example.test`. Use the returned bearer token with subsequent calls.
+2. Use `GET /api/v1/work-orders?status=open` to find the demo order. Dispatchers can use `PUT /api/v1/work-orders/{order}/assignment` with a technician ID and the current order version to assign another open order. Send a null technician ID to unassign it.
+3. Sign in as `tech@example.test` and fetch the visible order. Send `PATCH /api/v1/work-orders/{order}/status` with `{"status":"in_progress","version":2}` for the freshly seeded order.
+4. Use the returned version in a second status request with `"status":"resolved"`. An outdated version returns `409`. Fetch the current order before retrying.
