@@ -1,50 +1,35 @@
 # WorkOrder API
 
-A Laravel REST API for a fictional IT service company. This scaffold defines a versioned health endpoint, a MySQL connection and the migration entry point.
+A PHP REST API for dispatching IT service work. Dispatchers manage customers, technicians and work orders. Technicians can access their own assignments and record progress.
 
-Composer advisory checks currently block Laravel 11. The application image build requires a compatible lockfile.
+This checkout targets Laravel 11. Composer currently blocks its releases on security advisories. The local app image requires a compatible lockfile. Use the separately maintained supported Laravel configuration for a runnable environment.
 
 ## Local setup
 
-Use Docker with Compose v2, or rootless Podman with a Compose provider and an active Podman API socket. For Podman, substitute `podman compose` in the commands below and set `WORKORDER_CONTAINER_ENGINE=podman` for the test runner.
+Use Docker with Compose, or rootless Podman with a Compose provider and an active Podman API socket. Substitute `podman compose` where applicable.
 
-1. Copy `.env.example` to `.env`. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` to two independently generated values. Run `openssl rand -hex 24` once for each value.
-2. Build the PHP 8.3 image and generate the Laravel application key.
+1. Copy `.env.example` to `.env`. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` independently using `openssl rand -hex 24` for each.
+2. Build the app image, start MySQL and migrate.
 
    ```sh
    docker compose build app
    docker compose run --rm --no-deps app php artisan key:generate --show
-   ```
-
-   Copy the output into `APP_KEY` in `.env`.
-3. Start MySQL, initialize its migration ledger, and start the API.
-
-   ```sh
    docker compose up -d --wait db
    docker compose run --rm --no-deps app php artisan migrate
    docker compose up -d app
    curl --fail http://127.0.0.1:8080/api/v1/health
    ```
 
-   The response is `{"status":"ok"}`. If the port is occupied, set `APP_PORT` in `.env` and use the corresponding URL.
+   Set `APP_KEY` in `.env` to the output of the key command before starting the API. Change `APP_PORT` in `.env` if port 8080 is taken.
 
-The API binds to loopback. MySQL stays on the Compose network and Laravel uses a dedicated, non-root account. The health endpoint verifies that Laravel can serve HTTP. Compose checks MySQL separately with an authenticated query. The PHP development server and Laravel 11 are for the local portfolio demo.
+3. Provision staff with the interactive command. It prompts for the account password.
 
-## Architecture
+   ```sh
+   docker compose run --rm --no-deps app php artisan staff:create dispatch@example.test dispatcher --name=Dispatcher
+   docker compose run --rm --no-deps app php artisan staff:create tech@example.test technician --name=Technician
+   ```
 
-`public/index.php` is the HTTP entry point and `artisan` is the CLI entry point. Both use `bootstrap/app.php`. Routes in `routes/api.php` share the `/api/v1` prefix. API errors return JSON even when a client omits the Accept header. MySQL configuration lives in `config/database.php`. Laravel owns the migration ledger and runs ordered migrations from `database/migrations`.
-
-The application image installs dependencies from `composer.lock`. MySQL 8.4 uses a named volume, so `docker compose down` stops the local stack and retains its database. Local startup never runs migrations automatically. Run `php artisan migrate:status` inside the app container to inspect migration state before retrying a failed migration.
-
-## Checks
-
-```sh
-docker compose config --quiet
-bash bin/test-api
-bash bin/test-api --filter ApiErrorTest
-```
-
-The runner starts a one-off app container with database startup disabled. PHPUnit points to an isolated test database configuration. The suite checks the health response, JSON errors on unknown API routes, and generic responses for server errors with debugging off.
+The sample server binds to loopback. MySQL is available only on the Compose network. The application connects as a dedicated database user. Use `docker compose down` to stop the stack and preserve its named volume.
 
 ## Sample workflow
 
@@ -60,3 +45,26 @@ The seed creates two fictional staff accounts, a technician profile, a customer,
 2. Use `GET /api/v1/work-orders?status=open` to find the demo order. Dispatchers can use `PUT /api/v1/work-orders/{order}/assignment` with a technician ID and the current order version to assign another open order. Send a null technician ID to unassign it.
 3. Sign in as `tech@example.test` and fetch the visible order. Send `PATCH /api/v1/work-orders/{order}/status` with `{"status":"in_progress","version":2}` for the freshly seeded order.
 4. Use the returned version in a second status request with `"status":"resolved"`. An outdated version returns `409`. Fetch the current order before retrying.
+
+[OpenAPI](openapi.yaml) defines request bodies, permissions, pagination and error responses. Use `Content-Type: application/json` for requests with bodies. The health endpoint checks Laravel’s HTTP process. Compose checks MySQL with an authenticated query.
+
+## Architecture
+
+- `public/index.php` and `artisan` share `bootstrap/app.php`. `routes/api.php` exposes the versioned API. The bootstrap controls JSON error responses and logs SQL state codes for database failures.
+- `app/Auth` owns staff issuance, token lifecycle and access checks. Sanctum stores token hashes. Tokens expire after eight hours and logout revokes the current token. Login rate limits use the database cache.
+- `app/Customers` and `app/Technicians` maintain directory records. Archival and deactivation preserve existing references. A technician with open or in-progress assignments cannot be deactivated.
+- `app/WorkOrders` scopes reads before pagination. The workflow locks the order, checks its supplied version, and saves the change and its audit event in one transaction. Closed orders are terminal. No-op assignments preserve the version and history.
+- `database/migrations` owns schema and foreign keys. Composite indexes support the read filters and deactivation checks. Order history records actor and state identifiers without copying descriptions or contact information.
+
+## Verification and recovery
+
+Build the app image before running tests. The runner creates a separate Compose project and MySQL volume for each invocation and removes both on exit.
+
+```sh
+docker compose config --quiet
+bash bin/test-api
+bash bin/test-api --filter AccessControlTest
+WORKORDER_CONTAINER_ENGINE=podman bash bin/test-api
+```
+
+For persistent data, back up the database before a schema change. Use `php artisan migrate:status` to determine the last successful migration. Verify rollback and forward migration against a disposable database before touching a persistent volume. The tests recreate schema only in the `workorder_test` database.
