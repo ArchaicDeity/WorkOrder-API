@@ -2,7 +2,7 @@
 
 A PHP REST API for dispatching IT service work. Dispatchers manage customers, technicians and work orders. Technicians can access their own assignments and record progress.
 
-This checkout targets Laravel 11. Composer currently blocks its releases on security advisories. The local app image requires a compatible lockfile. Use the separately maintained supported Laravel configuration for a runnable environment.
+This checkout targets Laravel 13 and installs its Composer dependencies from the included lockfile. The PHP 8.3 and MySQL 8.4 container setup below runs the portfolio demo.
 
 ## Local setup
 
